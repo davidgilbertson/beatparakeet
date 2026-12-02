@@ -12,7 +12,7 @@ export default defineConfig(({ command, isPreview }) => {
       __BUILD_TIME__: JSON.stringify(new Date().toISOString()),
     },
     server: {
-      host: '127.0.0.1',
+      host: true,
       port: 8081,
       strictPort: true,
       https: certDir && {
