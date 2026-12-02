@@ -3,6 +3,21 @@ import Soundfont from 'soundfont-player';
 import createScheduler from './audio/scheduler.js';
 import { getNormalizationGain } from './audio/normalization.js';
 
+const DEFAULT_BPM = 128;
+const MIN_BPM = 118;
+const MAX_BPM = 138;
+const DEFAULT_ENERGY = 0.1;
+const DEFAULT_PAD_LEVEL = 0.5;
+const DEFAULT_BASS_LEVEL = 0.9;
+const DEFAULT_LEAD_LEVEL = 0.8;
+const DEFAULT_FX_LEVEL = 0.7;
+const DRIVE_BASE = 0.18;
+const DRIVE_RANGE = 0.45;
+const HIGH_SHELF_BASE = -1.4;
+const HIGH_SHELF_RANGE = 6.0;
+const LOW_SHELF_BASE = -3.5;
+const LOW_SHELF_RANGE = 5.0;
+
 const ARRANGEMENT = [
   {
     name: 'Distant Intro',
@@ -408,10 +423,10 @@ function makeDriveCurve(amount = 0.5) {
 export default function Techno() {
   const [bpm, setBpm] = useState(() => {
     const stored = localStorage.getItem('bp_techno_bpm');
-    if (stored == null) return 128;
+    if (stored == null) return DEFAULT_BPM;
     const parsed = Number(stored);
-    if (!Number.isFinite(parsed)) return 128;
-    return Math.min(138, Math.max(118, parsed));
+    if (!Number.isFinite(parsed)) return DEFAULT_BPM;
+    return Math.min(MAX_BPM, Math.max(MIN_BPM, parsed));
   });
   const bpmRef = useRef(bpm);
   useEffect(() => {
@@ -422,9 +437,9 @@ export default function Techno() {
 
   const [energy, setEnergy] = useState(() => {
     const stored = localStorage.getItem('bp_techno_energy');
-    if (stored == null) return 0.6;
+    if (stored == null) return DEFAULT_ENERGY;
     const parsed = Number(stored);
-    if (!Number.isFinite(parsed)) return 0.6;
+    if (!Number.isFinite(parsed)) return DEFAULT_ENERGY;
     return Math.min(1, Math.max(0, parsed));
   });
   const energyRef = useRef(energy);
@@ -436,9 +451,9 @@ export default function Techno() {
 
   const [padLevel, setPadLevel] = useState(() => {
     const stored = localStorage.getItem('bp_techno_pad');
-    if (stored == null) return 0.85;
+    if (stored == null) return DEFAULT_PAD_LEVEL;
     const parsed = Number(stored);
-    if (!Number.isFinite(parsed)) return 0.85;
+    if (!Number.isFinite(parsed)) return DEFAULT_PAD_LEVEL;
     return Math.min(1.25, Math.max(0, parsed));
   });
   const padLevelRef = useRef(padLevel);
@@ -455,9 +470,9 @@ export default function Techno() {
 
   const [bassLevel, setBassLevel] = useState(() => {
     const stored = localStorage.getItem('bp_techno_bass');
-    if (stored == null) return 0.9;
+    if (stored == null) return DEFAULT_BASS_LEVEL;
     const parsed = Number(stored);
-    if (!Number.isFinite(parsed)) return 0.9;
+    if (!Number.isFinite(parsed)) return DEFAULT_BASS_LEVEL;
     return Math.min(1.4, Math.max(0, parsed));
   });
   const bassLevelRef = useRef(bassLevel);
@@ -474,9 +489,9 @@ export default function Techno() {
 
   const [leadLevel, setLeadLevel] = useState(() => {
     const stored = localStorage.getItem('bp_techno_lead');
-    if (stored == null) return 0.8;
+    if (stored == null) return DEFAULT_LEAD_LEVEL;
     const parsed = Number(stored);
-    if (!Number.isFinite(parsed)) return 0.8;
+    if (!Number.isFinite(parsed)) return DEFAULT_LEAD_LEVEL;
     return Math.min(1.2, Math.max(0, parsed));
   });
   const leadLevelRef = useRef(leadLevel);
@@ -493,9 +508,9 @@ export default function Techno() {
 
   const [fxLevel, setFxLevel] = useState(() => {
     const stored = localStorage.getItem('bp_techno_fx');
-    if (stored == null) return 0.7;
+    if (stored == null) return DEFAULT_FX_LEVEL;
     const parsed = Number(stored);
-    if (!Number.isFinite(parsed)) return 0.7;
+    if (!Number.isFinite(parsed)) return DEFAULT_FX_LEVEL;
     return Math.min(1.2, Math.max(0, parsed));
   });
   const fxLevelRef = useRef(fxLevel);
@@ -513,6 +528,10 @@ export default function Techno() {
   const [playing, setPlaying] = useState(false);
   const playingRef = useRef(false);
   useEffect(() => { playingRef.current = playing; }, [playing]);
+  const [ready, setReady] = useState(false);
+  const readyRef = useRef(false);
+  const [isPreparing, setIsPreparing] = useState(false);
+  const instrumentsPromiseRef = useRef(Promise.resolve());
 
   const nodesRef = useRef({});
   const schedulerRef = useRef(null);
@@ -527,14 +546,14 @@ export default function Techno() {
     const now = ctx.currentTime;
     const amount = energyRef.current;
     // low shelf: tame lows at low energy, boost at high
-    const lowGain = -4 + amount * 6;
+    const lowGain = LOW_SHELF_BASE + amount * LOW_SHELF_RANGE;
     nodes.colorLow.gain.cancelScheduledValues(now);
     nodes.colorLow.gain.setTargetAtTime(lowGain, now, 0.15);
     // high sheen boost up to +9dB
-    const highGain = -2 + amount * 11;
+    const highGain = HIGH_SHELF_BASE + amount * HIGH_SHELF_RANGE;
     nodes.colorHigh.gain.cancelScheduledValues(now);
     nodes.colorHigh.gain.setTargetAtTime(highGain, now, 0.12);
-    nodes.drive.curve = makeDriveCurve(0.25 + amount * 0.9);
+    nodes.drive.curve = makeDriveCurve(DRIVE_BASE + amount * DRIVE_RANGE);
     if (nodes.masterGain) {
       const target = 0.85 + amount * 0.1;
       nodes.masterGain.gain.cancelScheduledValues(now);
@@ -553,6 +572,9 @@ export default function Techno() {
     masterGain.gain.value = 0.9;
     masterGain.connect(ctx.destination);
 
+    readyRef.current = false;
+    setReady(false);
+
     const compressor = ctx.createDynamicsCompressor();
     compressor.threshold.value = -10;
     compressor.knee.value = 18;
@@ -562,7 +584,7 @@ export default function Techno() {
     compressor.connect(masterGain);
 
     const drive = ctx.createWaveShaper();
-    drive.curve = makeDriveCurve(0.6);
+    drive.curve = makeDriveCurve(DRIVE_BASE + DEFAULT_ENERGY * DRIVE_RANGE);
 
     const colorLow = ctx.createBiquadFilter();
     colorLow.type = 'lowshelf';
@@ -643,7 +665,7 @@ export default function Techno() {
     padNorm.gain.value = 1;
     padNorm.connect(padBus);
     const padVerbSend = ctx.createGain();
-    padVerbSend.gain.value = 0.46;
+    padVerbSend.gain.value = 0.38;
     padVerbSend.connect(reverb);
     padBus.connect(padVerbSend);
 
@@ -711,57 +733,74 @@ export default function Techno() {
     nodesRef.current = nodes;
 
     let isMounted = true;
-    Soundfont.instrument(ctx, 'synth_bass_2', { soundfont: 'MusyngKite' })
-      .then(inst => {
-        if (!isMounted) return;
-        nodes.bassInstrument = inst;
-        if (inst.disconnect) {
-          try { inst.disconnect(); } catch {}
-        }
-        if (inst.connect) inst.connect(nodes.bassNorm);
-        const gain = getNormalizationGain(inst, 'sf:synth_bass_2');
-        nodes.bassNorm.gain.value = Number.isFinite(gain) ? gain : 1;
-      })
-      .catch(() => {});
+    const instrumentPromises = [];
 
-    Soundfont.instrument(ctx, 'synth_strings_1', { soundfont: 'MusyngKite' })
-      .then(inst => {
-        if (!isMounted) return;
-        nodes.padInstrument = inst;
-        if (inst.disconnect) {
-          try { inst.disconnect(); } catch {}
-        }
-        if (inst.connect) inst.connect(nodes.padNorm);
-        const gain = getNormalizationGain(inst, 'sf:synth_strings_1');
-        nodes.padNorm.gain.value = Number.isFinite(gain) ? gain : 1;
-      })
-      .catch(() => {});
+    instrumentPromises.push(
+      Soundfont.instrument(ctx, 'synth_bass_2', { soundfont: 'MusyngKite' })
+        .then(inst => {
+          if (!isMounted) return;
+          nodes.bassInstrument = inst;
+          if (inst.disconnect) {
+            try { inst.disconnect(); } catch {}
+          }
+          if (inst.connect) inst.connect(nodes.bassNorm);
+          const gain = getNormalizationGain(inst, 'sf:synth_bass_2');
+          nodes.bassNorm.gain.value = Number.isFinite(gain) ? gain : 1;
+        })
+        .catch(() => {})
+    );
 
-    Soundfont.instrument(ctx, 'lead_2_sawtooth', { soundfont: 'MusyngKite' })
-      .then(inst => {
-        if (!isMounted) return;
-        nodes.leadInstrument = inst;
-        if (inst.disconnect) {
-          try { inst.disconnect(); } catch {}
-        }
-        if (inst.connect) inst.connect(nodes.leadNorm);
-        const gain = getNormalizationGain(inst, 'sf:lead_2_sawtooth');
-        nodes.leadNorm.gain.value = Number.isFinite(gain) ? gain : 1;
-      })
-      .catch(() => {});
+    instrumentPromises.push(
+      Soundfont.instrument(ctx, 'synth_strings_1', { soundfont: 'MusyngKite' })
+        .then(inst => {
+          if (!isMounted) return;
+          nodes.padInstrument = inst;
+          if (inst.disconnect) {
+            try { inst.disconnect(); } catch {}
+          }
+          if (inst.connect) inst.connect(nodes.padNorm);
+          const gain = getNormalizationGain(inst, 'sf:synth_strings_1');
+          nodes.padNorm.gain.value = Number.isFinite(gain) ? gain : 1;
+          catchUpPadsToDownbeat();
+        })
+        .catch(() => {})
+    );
 
-    Soundfont.instrument(ctx, 'synth_brass_1', { soundfont: 'MusyngKite' })
-      .then(inst => {
-        if (!isMounted) return;
-        nodes.stabInstrument = inst;
-        if (inst.disconnect) {
-          try { inst.disconnect(); } catch {}
-        }
-        if (inst.connect) inst.connect(nodes.stabNorm);
-        const gain = getNormalizationGain(inst, 'sf:synth_brass_1');
-        nodes.stabNorm.gain.value = Number.isFinite(gain) ? gain : 1;
-      })
-      .catch(() => {});
+    instrumentPromises.push(
+      Soundfont.instrument(ctx, 'lead_2_sawtooth', { soundfont: 'MusyngKite' })
+        .then(inst => {
+          if (!isMounted) return;
+          nodes.leadInstrument = inst;
+          if (inst.disconnect) {
+            try { inst.disconnect(); } catch {}
+          }
+          if (inst.connect) inst.connect(nodes.leadNorm);
+          const gain = getNormalizationGain(inst, 'sf:lead_2_sawtooth');
+          nodes.leadNorm.gain.value = Number.isFinite(gain) ? gain : 1;
+        })
+        .catch(() => {})
+    );
+
+    instrumentPromises.push(
+      Soundfont.instrument(ctx, 'synth_brass_1', { soundfont: 'MusyngKite' })
+        .then(inst => {
+          if (!isMounted) return;
+          nodes.stabInstrument = inst;
+          if (inst.disconnect) {
+            try { inst.disconnect(); } catch {}
+          }
+          if (inst.connect) inst.connect(nodes.stabNorm);
+          const gain = getNormalizationGain(inst, 'sf:synth_brass_1');
+          nodes.stabNorm.gain.value = Number.isFinite(gain) ? gain : 1;
+        })
+        .catch(() => {})
+    );
+
+    instrumentsPromiseRef.current = Promise.all(instrumentPromises).then(() => {
+      if (!isMounted) return;
+      readyRef.current = true;
+      setReady(true);
+    });
 
     const scheduler = createScheduler(ctx, {
       bpm: bpmRef.current,
@@ -923,6 +962,19 @@ export default function Techno() {
           });
         } catch {}
       });
+    }
+
+    function catchUpPadsToDownbeat() {
+      if (!playingRef.current || !schedulerRef.current) return;
+      const state = schedulerRef.current.getState?.();
+      if (!state) return;
+      const bpm = state.bpm || bpmRef.current;
+      const secondsPerBeat = 60 / bpm;
+      const sixteenthDur = 0.25 * secondsPerBeat;
+      const sixteenthsUntilBar = state.current16th === 0 ? 0 : 16 - state.current16th;
+      const startTime = state.nextNoteTime + sixteenthsUntilBar * sixteenthDur;
+      const padAmt = arrangementStateRef.current.section.intensity.pad * padLevelRef.current;
+      schedulePadChord(startTime, chordRef.current, padAmt);
     }
 
     function maybeTriggerChordStab(time, chord, amt) {
@@ -1101,12 +1153,24 @@ export default function Techno() {
       try { ctx.close(); } catch {}
       nodesRef.current = {};
       schedulerRef.current = null;
+      instrumentsPromiseRef.current = Promise.resolve();
+      readyRef.current = false;
+      setReady(false);
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const play = async () => {
     if (!nodesRef.current?.ctx || !schedulerRef.current) return;
+    if (!readyRef.current) {
+      setIsPreparing(true);
+      try {
+        await instrumentsPromiseRef.current;
+      } finally {
+        setIsPreparing(false);
+      }
+      if (!readyRef.current) return;
+    }
     await nodesRef.current.ctx.resume();
     fadeScheduledRef.current = false;
     arrangementStateRef.current = { section: ARRANGEMENT[0], index: 0, offset: 0 };
@@ -1230,8 +1294,9 @@ export default function Techno() {
         className="play-btn"
         data-state={playing ? 'playing' : 'stopped'}
         onClick={playing ? stop : play}
+        disabled={!ready || isPreparing}
       >
-        {playing ? 'Stop The System' : 'Launch The Techno Trip'}
+        {playing ? 'Stop The System' : (!ready || isPreparing ? 'Loading Instruments...' : 'Launch The Techno Trip')}
       </button>
     </div>
   );

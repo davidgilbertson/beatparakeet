@@ -65,6 +65,8 @@ const ARRANGEMENT = [
 
 const TOTAL_BARS = ARRANGEMENT.reduce((sum, section) => sum + section.bars, 0);
 
+const LEFT_HAND_SCALE = 0.6;
+
 const CHORD_LIBRARY = {
   dm9: {
     piano: ['D4', 'A4', 'C5', 'E5', 'F5', 'A5'],
@@ -369,6 +371,10 @@ export default function Piano() {
   const [playing, setPlaying] = useState(false);
   const playingRef = useRef(false);
   useEffect(() => { playingRef.current = playing; }, [playing]);
+  const [ready, setReady] = useState(false);
+  const readyRef = useRef(false);
+  const [isPreparing, setIsPreparing] = useState(false);
+  const instrumentsPromiseRef = useRef(Promise.resolve());
 
   const nodesRef = useRef({});
   const schedulerRef = useRef(null);
@@ -405,6 +411,9 @@ export default function Piano() {
     const masterGain = ctx.createGain();
     masterGain.gain.value = 0.9;
     masterGain.connect(ctx.destination);
+
+    readyRef.current = false;
+    setReady(false);
 
     const compressor = ctx.createDynamicsCompressor();
     compressor.threshold.value = -16;
@@ -476,7 +485,7 @@ export default function Piano() {
     windVerbSend.connect(reverb);
 
     const textureBus = ctx.createGain();
-    textureBus.gain.value = textureLevelRef.current;
+    textureBus.gain.value = 0;
     textureBus.connect(mixBus);
     const textureFilter = ctx.createBiquadFilter();
     textureFilter.type = 'bandpass';
@@ -515,57 +524,73 @@ export default function Piano() {
     nodesRef.current = nodes;
 
     let mounted = true;
-    Soundfont.instrument(ctx, 'acoustic_grand_piano', { soundfont: 'MusyngKite' })
-      .then(inst => {
-        if (!mounted) return;
-        nodes.pianoInstrument = inst;
-        if (inst.disconnect) {
-          try { inst.disconnect(); } catch {}
-        }
-        if (inst.connect) inst.connect(nodes.pianoNorm);
-        const gain = getNormalizationGain(inst, 'sf:acoustic_grand_piano');
-        nodes.pianoNorm.gain.value = Number.isFinite(gain) ? gain : 1;
-      })
-      .catch(() => {});
+    const instrumentPromises = [];
 
-    Soundfont.instrument(ctx, 'string_ensemble_1', { soundfont: 'MusyngKite' })
-      .then(inst => {
-        if (!mounted) return;
-        nodes.stringInstrument = inst;
-        if (inst.disconnect) {
-          try { inst.disconnect(); } catch {}
-        }
-        if (inst.connect) inst.connect(nodes.stringNorm);
-        const gain = getNormalizationGain(inst, 'sf:string_ensemble_1');
-        nodes.stringNorm.gain.value = Number.isFinite(gain) ? gain : 1;
-      })
-      .catch(() => {});
+    instrumentPromises.push(
+      Soundfont.instrument(ctx, 'acoustic_grand_piano', { soundfont: 'MusyngKite' })
+        .then(inst => {
+          if (!mounted) return;
+          nodes.pianoInstrument = inst;
+          if (inst.disconnect) {
+            try { inst.disconnect(); } catch {}
+          }
+          if (inst.connect) inst.connect(nodes.pianoNorm);
+          const gain = getNormalizationGain(inst, 'sf:acoustic_grand_piano');
+          nodes.pianoNorm.gain.value = Number.isFinite(gain) ? gain : 1;
+        })
+        .catch(() => {})
+    );
 
-    Soundfont.instrument(ctx, 'cello', { soundfont: 'MusyngKite' })
-      .then(inst => {
-        if (!mounted) return;
-        nodes.celloInstrument = inst;
-        if (inst.disconnect) {
-          try { inst.disconnect(); } catch {}
-        }
-        if (inst.connect) inst.connect(nodes.celloNorm);
-        const gain = getNormalizationGain(inst, 'sf:cello');
-        nodes.celloNorm.gain.value = Number.isFinite(gain) ? gain : 1;
-      })
-      .catch(() => {});
+    instrumentPromises.push(
+      Soundfont.instrument(ctx, 'string_ensemble_1', { soundfont: 'MusyngKite' })
+        .then(inst => {
+          if (!mounted) return;
+          nodes.stringInstrument = inst;
+          if (inst.disconnect) {
+            try { inst.disconnect(); } catch {}
+          }
+          if (inst.connect) inst.connect(nodes.stringNorm);
+          const gain = getNormalizationGain(inst, 'sf:string_ensemble_1');
+          nodes.stringNorm.gain.value = Number.isFinite(gain) ? gain : 1;
+        })
+        .catch(() => {})
+    );
 
-    Soundfont.instrument(ctx, 'oboe', { soundfont: 'MusyngKite' })
-      .then(inst => {
-        if (!mounted) return;
-        nodes.oboeInstrument = inst;
-        if (inst.disconnect) {
-          try { inst.disconnect(); } catch {}
-        }
-        if (inst.connect) inst.connect(nodes.oboeNorm);
-        const gain = getNormalizationGain(inst, 'sf:oboe');
-        nodes.oboeNorm.gain.value = Number.isFinite(gain) ? gain : 1;
-      })
-      .catch(() => {});
+    instrumentPromises.push(
+      Soundfont.instrument(ctx, 'cello', { soundfont: 'MusyngKite' })
+        .then(inst => {
+          if (!mounted) return;
+          nodes.celloInstrument = inst;
+          if (inst.disconnect) {
+            try { inst.disconnect(); } catch {}
+          }
+          if (inst.connect) inst.connect(nodes.celloNorm);
+          const gain = getNormalizationGain(inst, 'sf:cello');
+          nodes.celloNorm.gain.value = Number.isFinite(gain) ? gain : 1;
+        })
+        .catch(() => {})
+    );
+
+    instrumentPromises.push(
+      Soundfont.instrument(ctx, 'oboe', { soundfont: 'MusyngKite' })
+        .then(inst => {
+          if (!mounted) return;
+          nodes.oboeInstrument = inst;
+          if (inst.disconnect) {
+            try { inst.disconnect(); } catch {}
+          }
+          if (inst.connect) inst.connect(nodes.oboeNorm);
+          const gain = getNormalizationGain(inst, 'sf:oboe');
+          nodes.oboeNorm.gain.value = Number.isFinite(gain) ? gain : 1;
+        })
+        .catch(() => {})
+    );
+
+    instrumentsPromiseRef.current = Promise.all(instrumentPromises).then(() => {
+      if (!mounted) return;
+      readyRef.current = true;
+      setReady(true);
+    });
 
     const scheduler = createScheduler(ctx, {
       bpm: bpmRef.current,
@@ -592,8 +617,12 @@ export default function Piano() {
       });
       notes.forEach((note, idx) => {
         try {
+          const midi = noteToMidi(note);
+          const degree = degrees[idx];
+          const velocityScale = (midi < 60 || typeof degree === 'string') ? LEFT_HAND_SCALE : 1;
+          const noteGain = gainBase * (idx === 0 ? 1 : 0.75) * velocityScale;
           nodes.pianoInstrument.play(note, time, {
-            gain: gainBase * (idx === 0 ? 1 : 0.75),
+            gain: noteGain,
             duration,
           });
         } catch {}
@@ -604,11 +633,16 @@ export default function Piano() {
       if (!nodes.pianoInstrument || !playingRef.current) return;
       const secondsPerBeat = 60 / bpmRef.current;
       const duration = secondsPerBeat * 4.2;
-      const notes = [resolveDegree(chord, 'bass'), resolveDegree(chord, 'fifth'), resolveDegree(chord, 2)];
+      const pedalDegrees = ['bass', 'fifth', 2];
+      const notes = pedalDegrees.map((deg, idx) => resolveDegree(chord, deg, idx));
       notes.forEach((note, idx) => {
         try {
-          nodes.pianoInstrument.play(idx === 0 ? transpose(note, -12) : note, time, {
-            gain: strength * (idx === 0 ? 0.6 : 0.42),
+          const playedNote = idx === 0 ? transpose(note, -12) : note;
+          const midi = noteToMidi(playedNote);
+          const degree = pedalDegrees[idx];
+          const velocityScale = (midi < 60 || typeof degree === 'string') ? LEFT_HAND_SCALE : 1;
+          nodes.pianoInstrument.play(playedNote, time, {
+            gain: strength * (idx === 0 ? 0.6 : 0.42) * velocityScale,
             duration,
           });
         } catch {}
@@ -696,8 +730,10 @@ export default function Piano() {
       nodes.textureFilter.frequency.setTargetAtTime(freqBase, now, 0.6);
       nodes.textureFilter.Q.cancelScheduledValues(now);
       nodes.textureFilter.Q.setTargetAtTime(q, now, 0.6);
+      const playing = playingRef.current;
+      const targetGain = (playing ? textureLevelRef.current : 0) * amount;
       nodes.textureBus.gain.cancelScheduledValues(now);
-      nodes.textureBus.gain.setTargetAtTime(textureLevelRef.current * amount, now, 0.6);
+      nodes.textureBus.gain.setTargetAtTime(targetGain, now, 0.6);
     }
 
     function handleSixteenth(time, sixteenth, barCount) {
@@ -766,6 +802,9 @@ export default function Piano() {
       try { ctx.close(); } catch {}
       nodesRef.current = {};
       schedulerRef.current = null;
+      instrumentsPromiseRef.current = Promise.resolve();
+      readyRef.current = false;
+      setReady(false);
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -797,6 +836,15 @@ export default function Piano() {
 
   const play = async () => {
     if (!nodesRef.current?.ctx || !schedulerRef.current) return;
+    if (!readyRef.current) {
+      setIsPreparing(true);
+      try {
+        await instrumentsPromiseRef.current;
+      } finally {
+        setIsPreparing(false);
+      }
+      if (!readyRef.current) return;
+    }
     await nodesRef.current.ctx.resume();
     fadeScheduledRef.current = false;
     arrangementStateRef.current = { section: ARRANGEMENT[0], index: 0, offset: 0 };
@@ -807,10 +855,13 @@ export default function Piano() {
       nodesRef.current.masterGain.gain.cancelScheduledValues(now);
       nodesRef.current.masterGain.gain.setTargetAtTime(0.88, now, 0.4);
     }
+    const currentSection = arrangementStateRef.current.section;
     if (!playingRef.current) {
+      playingRef.current = true;
       schedulerRef.current.start(0.1);
       setPlaying(true);
     }
+    updateTexture(currentSection.textureMode, currentSection.intensity.texture);
   };
 
   const stop = () => {
@@ -823,6 +874,11 @@ export default function Piano() {
       nodesRef.current.masterGain.gain.setTargetAtTime(0.0001, now, 0.4);
       nodesRef.current.masterGain.gain.setTargetAtTime(0.88, now + 0.8, 0.01);
     }
+    if (nodesRef.current.textureBus) {
+      nodesRef.current.textureBus.gain.cancelScheduledValues(now);
+      nodesRef.current.textureBus.gain.setTargetAtTime(0, now, 0.4);
+    }
+    playingRef.current = false;
     setPlaying(false);
   };
 
@@ -929,8 +985,9 @@ export default function Piano() {
         className="play-btn"
         data-state={playing ? 'playing' : 'stopped'}
         onClick={playing ? stop : play}
+        disabled={!ready || isPreparing}
       >
-        {playing ? 'Pause The Reverie' : 'Begin The Reverie'}
+        {playing ? 'Pause The Reverie' : (!ready || isPreparing ? 'Loading Instruments...' : 'Begin The Reverie')}
       </button>
     </div>
   );
