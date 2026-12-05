@@ -3,6 +3,7 @@
 ## Develop
 
 - Start dev server: `npm run dev`
+- Format files and run ESLint: `npm run check`
 
 ## Build
 

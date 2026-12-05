@@ -1,7 +1,7 @@
-import React, { useEffect, useRef, useState } from 'react';
-import Soundfont from 'soundfont-player';
-import createScheduler from './audio/scheduler.js';
-import { getNormalizationGain } from './audio/normalization.js';
+import { useEffect, useRef, useState } from "react";
+import Soundfont from "soundfont-player";
+import createScheduler from "./audio/scheduler.js";
+import { getNormalizationGain } from "./audio/normalization.js";
 
 const DEFAULT_BPM = 128;
 const MIN_BPM = 118;
@@ -20,7 +20,7 @@ const LOW_SHELF_RANGE = 5.0;
 
 const ARRANGEMENT = [
   {
-    name: 'Distant Intro',
+    name: "Distant Intro",
     bars: 16,
     intensity: {
       kick: 0.35,
@@ -33,13 +33,13 @@ const ARRANGEMENT = [
       lead: 0,
       fx: 0.65,
     },
-    bassPattern: 'none',
-    leadPattern: 'none',
-    hatPattern: 'light',
-    fxMode: 'wash',
+    bassPattern: "none",
+    leadPattern: "none",
+    hatPattern: "light",
+    fxMode: "wash",
   },
   {
-    name: 'Warm Build',
+    name: "Warm Build",
     bars: 32,
     intensity: {
       kick: 0.7,
@@ -52,13 +52,13 @@ const ARRANGEMENT = [
       lead: 0.25,
       fx: 0.75,
     },
-    bassPattern: 'minimal',
-    leadPattern: 'tease',
-    hatPattern: 'light',
-    fxMode: 'lift',
+    bassPattern: "minimal",
+    leadPattern: "tease",
+    hatPattern: "light",
+    fxMode: "lift",
   },
   {
-    name: 'Drop One',
+    name: "Drop One",
     bars: 32,
     intensity: {
       kick: 1.05,
@@ -71,13 +71,13 @@ const ARRANGEMENT = [
       lead: 0.75,
       fx: 0.85,
     },
-    bassPattern: 'driving',
-    leadPattern: 'sparkle',
-    hatPattern: 'wide',
-    fxMode: 'impact',
+    bassPattern: "driving",
+    leadPattern: "sparkle",
+    hatPattern: "wide",
+    fxMode: "impact",
   },
   {
-    name: 'Airy Breakdown',
+    name: "Airy Breakdown",
     bars: 16,
     intensity: {
       kick: 0.4,
@@ -90,13 +90,13 @@ const ARRANGEMENT = [
       lead: 0.2,
       fx: 0.9,
     },
-    bassPattern: 'minimal',
-    leadPattern: 'tease',
-    hatPattern: 'light',
-    fxMode: 'dive',
+    bassPattern: "minimal",
+    leadPattern: "tease",
+    hatPattern: "light",
+    fxMode: "dive",
   },
   {
-    name: 'Second Build',
+    name: "Second Build",
     bars: 32,
     intensity: {
       kick: 0.9,
@@ -109,13 +109,13 @@ const ARRANGEMENT = [
       lead: 0.6,
       fx: 0.8,
     },
-    bassPattern: 'rolling',
-    leadPattern: 'sparkle',
-    hatPattern: 'tight',
-    fxMode: 'lift',
+    bassPattern: "rolling",
+    leadPattern: "sparkle",
+    hatPattern: "tight",
+    fxMode: "lift",
   },
   {
-    name: 'Final Drop',
+    name: "Final Drop",
     bars: 24,
     intensity: {
       kick: 1.1,
@@ -128,13 +128,13 @@ const ARRANGEMENT = [
       lead: 0.95,
       fx: 0.9,
     },
-    bassPattern: 'anthem',
-    leadPattern: 'anthem',
-    hatPattern: 'wide',
-    fxMode: 'impact',
+    bassPattern: "anthem",
+    leadPattern: "anthem",
+    hatPattern: "wide",
+    fxMode: "impact",
   },
   {
-    name: 'Outro Fade',
+    name: "Outro Fade",
     bars: 16,
     intensity: {
       kick: 0.55,
@@ -147,10 +147,10 @@ const ARRANGEMENT = [
       lead: 0.1,
       fx: 0.7,
     },
-    bassPattern: 'minimal',
-    leadPattern: 'none',
-    hatPattern: 'light',
-    fxMode: 'wash',
+    bassPattern: "minimal",
+    leadPattern: "none",
+    hatPattern: "light",
+    fxMode: "wash",
   },
 ];
 
@@ -158,34 +158,34 @@ const TOTAL_BARS = ARRANGEMENT.reduce((acc, section) => acc + section.bars, 0);
 
 const CHORD_LIBRARY = {
   fm9: {
-    pad: ['F3', 'Ab3', 'C4', 'Eb4', 'G4'],
-    lead: ['C5', 'Eb5', 'F5', 'G5', 'Bb5', 'C6'],
-    bass: { root: 'F2', fifth: 'C3', octave: 'F3' },
+    pad: ["F3", "Ab3", "C4", "Eb4", "G4"],
+    lead: ["C5", "Eb5", "F5", "G5", "Bb5", "C6"],
+    bass: { root: "F2", fifth: "C3", octave: "F3" },
   },
   dbMaj9: {
-    pad: ['Db3', 'F3', 'Ab3', 'C4', 'Eb4'],
-    lead: ['Ab4', 'C5', 'Db5', 'F5', 'G5', 'Ab5'],
-    bass: { root: 'Db2', fifth: 'Ab2', octave: 'Db3' },
+    pad: ["Db3", "F3", "Ab3", "C4", "Eb4"],
+    lead: ["Ab4", "C5", "Db5", "F5", "G5", "Ab5"],
+    bass: { root: "Db2", fifth: "Ab2", octave: "Db3" },
   },
   eb7sus: {
-    pad: ['Eb3', 'Ab3', 'Bb3', 'Db4', 'F4'],
-    lead: ['Bb4', 'Db5', 'Eb5', 'F5', 'G5', 'Bb5'],
-    bass: { root: 'Eb2', fifth: 'Bb2', octave: 'Eb3' },
+    pad: ["Eb3", "Ab3", "Bb3", "Db4", "F4"],
+    lead: ["Bb4", "Db5", "Eb5", "F5", "G5", "Bb5"],
+    bass: { root: "Eb2", fifth: "Bb2", octave: "Eb3" },
   },
   c7: {
-    pad: ['C3', 'E3', 'G3', 'Bb3', 'D4'],
-    lead: ['G4', 'Bb4', 'C5', 'D5', 'E5', 'G5'],
-    bass: { root: 'C2', fifth: 'G2', octave: 'C3' },
+    pad: ["C3", "E3", "G3", "Bb3", "D4"],
+    lead: ["G4", "Bb4", "C5", "D5", "E5", "G5"],
+    bass: { root: "C2", fifth: "G2", octave: "C3" },
   },
   bbMin9: {
-    pad: ['Bb2', 'Db3', 'F3', 'Ab3', 'C4'],
-    lead: ['F4', 'Ab4', 'Bb4', 'C5', 'Db5', 'F5'],
-    bass: { root: 'Bb1', fifth: 'F2', octave: 'Bb2' },
+    pad: ["Bb2", "Db3", "F3", "Ab3", "C4"],
+    lead: ["F4", "Ab4", "Bb4", "C5", "Db5", "F5"],
+    bass: { root: "Bb1", fifth: "F2", octave: "Bb2" },
   },
   abMaj9: {
-    pad: ['Ab2', 'C3', 'Eb3', 'G3', 'Bb3'],
-    lead: ['Eb4', 'G4', 'Ab4', 'Bb4', 'C5', 'Eb5'],
-    bass: { root: 'Ab1', fifth: 'Eb2', octave: 'Ab2' },
+    pad: ["Ab2", "C3", "Eb3", "G3", "Bb3"],
+    lead: ["Eb4", "G4", "Ab4", "Bb4", "C5", "Eb5"],
+    bass: { root: "Ab1", fifth: "Eb2", octave: "Ab2" },
   },
 };
 
@@ -202,25 +202,25 @@ const CHORD_SEQUENCE = [
 
 const NOTE_INDEX = {
   C: 0,
-  'C#': 1,
+  "C#": 1,
   Db: 1,
   D: 2,
-  'D#': 3,
+  "D#": 3,
   Eb: 3,
   E: 4,
   F: 5,
-  'F#': 6,
+  "F#": 6,
   Gb: 6,
   G: 7,
-  'G#': 8,
+  "G#": 8,
   Ab: 8,
   A: 9,
-  'A#': 10,
+  "A#": 10,
   Bb: 10,
   B: 11,
 };
 
-const NOTE_NAMES_SHARP = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+const NOTE_NAMES_SHARP = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
 
 function noteToMidi(note) {
   const match = /^([A-G](?:b|#)?)(-?\d)$/.exec(note);
@@ -245,47 +245,50 @@ function transpose(note, semitones) {
 const BASS_PATTERNS = {
   none: [],
   minimal: [
-    { step: 0, role: 'root', len16: 6, vel: 1.0 },
-    { step: 8, role: 'root', len16: 4, vel: 0.85 },
-    { step: 12, role: 'fifth', len16: 4, vel: 0.8 },
+    { step: 0, role: "root", len16: 6, vel: 1.0 },
+    { step: 8, role: "root", len16: 4, vel: 0.85 },
+    { step: 12, role: "fifth", len16: 4, vel: 0.8 },
   ],
   rolling: [
-    { step: 0, role: 'root', len16: 6, vel: 1.05 },
-    { step: 2, role: 'ghostDown', len16: 2, vel: 0.5 },
-    { step: 4, role: 'fifth', len16: 4, vel: 0.95 },
-    { step: 6, role: 'ghostUp', len16: 2, vel: 0.52 },
-    { step: 8, role: 'octave', len16: 4, vel: 0.98 },
-    { step: 12, role: 'root', len16: 6, vel: 1.0 },
-    { step: 14, role: 'ghostDown', len16: 2, vel: 0.58 },
+    { step: 0, role: "root", len16: 6, vel: 1.05 },
+    { step: 2, role: "ghostDown", len16: 2, vel: 0.5 },
+    { step: 4, role: "fifth", len16: 4, vel: 0.95 },
+    { step: 6, role: "ghostUp", len16: 2, vel: 0.52 },
+    { step: 8, role: "octave", len16: 4, vel: 0.98 },
+    { step: 12, role: "root", len16: 6, vel: 1.0 },
+    { step: 14, role: "ghostDown", len16: 2, vel: 0.58 },
   ],
   driving: [
-    { step: 0, role: 'root', len16: 6, vel: 1.15 },
-    { step: 1, role: 'ghostDown', len16: 1, vel: 0.48 },
-    { step: 2, role: 'fifth', len16: 4, vel: 0.92 },
-    { step: 3, role: 'ghostUp', len16: 1, vel: 0.52 },
-    { step: 4, role: 'octave', len16: 4, vel: 1.02 },
-    { step: 6, role: 'ghostDown', len16: 2, vel: 0.55 },
-    { step: 8, role: 'root', len16: 4, vel: 1.08 },
-    { step: 10, role: 'fifth', len16: 3, vel: 0.9 },
-    { step: 12, role: 'octave', len16: 6, vel: 1.1 },
-    { step: 14, role: 'ghostUp', len16: 2, vel: 0.58 },
+    { step: 0, role: "root", len16: 6, vel: 1.15 },
+    { step: 1, role: "ghostDown", len16: 1, vel: 0.48 },
+    { step: 2, role: "fifth", len16: 4, vel: 0.92 },
+    { step: 3, role: "ghostUp", len16: 1, vel: 0.52 },
+    { step: 4, role: "octave", len16: 4, vel: 1.02 },
+    { step: 6, role: "ghostDown", len16: 2, vel: 0.55 },
+    { step: 8, role: "root", len16: 4, vel: 1.08 },
+    { step: 10, role: "fifth", len16: 3, vel: 0.9 },
+    { step: 12, role: "octave", len16: 6, vel: 1.1 },
+    { step: 14, role: "ghostUp", len16: 2, vel: 0.58 },
   ],
   anthem: [
-    { step: 0, role: 'root', len16: 6, vel: 1.2 },
-    { step: 2, role: 'fifth', len16: 4, vel: 0.95 },
-    { step: 4, role: 'octave', len16: 6, vel: 1.1 },
-    { step: 6, role: 'walkUp', len16: 2, vel: 0.72 },
-    { step: 8, role: 'rootHi', len16: 4, vel: 1.05 },
-    { step: 10, role: 'fifth', len16: 3, vel: 0.92 },
-    { step: 12, role: 'octave', len16: 6, vel: 1.18 },
-    { step: 14, role: 'walkDown', len16: 2, vel: 0.78 },
+    { step: 0, role: "root", len16: 6, vel: 1.2 },
+    { step: 2, role: "fifth", len16: 4, vel: 0.95 },
+    { step: 4, role: "octave", len16: 6, vel: 1.1 },
+    { step: 6, role: "walkUp", len16: 2, vel: 0.72 },
+    { step: 8, role: "rootHi", len16: 4, vel: 1.05 },
+    { step: 10, role: "fifth", len16: 3, vel: 0.92 },
+    { step: 12, role: "octave", len16: 6, vel: 1.18 },
+    { step: 14, role: "walkDown", len16: 2, vel: 0.78 },
   ],
 };
 
 const LEAD_PATTERNS = {
   none: Array(16).fill(null),
   tease: [
-    null, null, null, null,
+    null,
+    null,
+    null,
+    null,
     { idx: 0, len16: 4, vel: 0.5 },
     null,
     { idx: 2, len16: 3, vel: 0.46 },
@@ -340,21 +343,21 @@ const LEAD_PATTERNS = {
 function resolveBassRole(chord, role) {
   const { root, fifth, octave } = chord.bass;
   switch (role) {
-    case 'root':
+    case "root":
       return root;
-    case 'fifth':
+    case "fifth":
       return fifth || transpose(root, 7);
-    case 'octave':
+    case "octave":
       return octave || transpose(root, 12);
-    case 'rootHi':
+    case "rootHi":
       return transpose(root, 12);
-    case 'ghostDown':
+    case "ghostDown":
       return transpose(root, -2);
-    case 'ghostUp':
+    case "ghostUp":
       return transpose(root, -1);
-    case 'walkUp':
+    case "walkUp":
       return transpose(root, 5);
-    case 'walkDown':
+    case "walkDown":
       return transpose(fifth || root, -3);
     default:
       return root;
@@ -422,7 +425,7 @@ function makeDriveCurve(amount = 0.5) {
 
 export default function Techno() {
   const [bpm, setBpm] = useState(() => {
-    const stored = localStorage.getItem('bp_techno_bpm');
+    const stored = localStorage.getItem("bp_techno_bpm");
     if (stored == null) return DEFAULT_BPM;
     const parsed = Number(stored);
     if (!Number.isFinite(parsed)) return DEFAULT_BPM;
@@ -431,12 +434,14 @@ export default function Techno() {
   const bpmRef = useRef(bpm);
   useEffect(() => {
     bpmRef.current = bpm;
-    try { localStorage.setItem('bp_techno_bpm', String(bpm)); } catch {}
+    try {
+      localStorage.setItem("bp_techno_bpm", String(bpm));
+    } catch {}
     if (schedulerRef.current) schedulerRef.current.setBpm(bpm);
   }, [bpm]);
 
   const [energy, setEnergy] = useState(() => {
-    const stored = localStorage.getItem('bp_techno_energy');
+    const stored = localStorage.getItem("bp_techno_energy");
     if (stored == null) return DEFAULT_ENERGY;
     const parsed = Number(stored);
     if (!Number.isFinite(parsed)) return DEFAULT_ENERGY;
@@ -445,12 +450,14 @@ export default function Techno() {
   const energyRef = useRef(energy);
   useEffect(() => {
     energyRef.current = energy;
-    try { localStorage.setItem('bp_techno_energy', String(energy)); } catch {}
+    try {
+      localStorage.setItem("bp_techno_energy", String(energy));
+    } catch {}
     updateEnergyCurve();
   }, [energy]);
 
   const [padLevel, setPadLevel] = useState(() => {
-    const stored = localStorage.getItem('bp_techno_pad');
+    const stored = localStorage.getItem("bp_techno_pad");
     if (stored == null) return DEFAULT_PAD_LEVEL;
     const parsed = Number(stored);
     if (!Number.isFinite(parsed)) return DEFAULT_PAD_LEVEL;
@@ -459,7 +466,9 @@ export default function Techno() {
   const padLevelRef = useRef(padLevel);
   useEffect(() => {
     padLevelRef.current = padLevel;
-    try { localStorage.setItem('bp_techno_pad', String(padLevel)); } catch {}
+    try {
+      localStorage.setItem("bp_techno_pad", String(padLevel));
+    } catch {}
     const ctx = nodesRef.current?.ctx;
     if (ctx && nodesRef.current.padBus) {
       const now = ctx.currentTime;
@@ -469,7 +478,7 @@ export default function Techno() {
   }, [padLevel]);
 
   const [bassLevel, setBassLevel] = useState(() => {
-    const stored = localStorage.getItem('bp_techno_bass');
+    const stored = localStorage.getItem("bp_techno_bass");
     if (stored == null) return DEFAULT_BASS_LEVEL;
     const parsed = Number(stored);
     if (!Number.isFinite(parsed)) return DEFAULT_BASS_LEVEL;
@@ -478,7 +487,9 @@ export default function Techno() {
   const bassLevelRef = useRef(bassLevel);
   useEffect(() => {
     bassLevelRef.current = bassLevel;
-    try { localStorage.setItem('bp_techno_bass', String(bassLevel)); } catch {}
+    try {
+      localStorage.setItem("bp_techno_bass", String(bassLevel));
+    } catch {}
     const ctx = nodesRef.current?.ctx;
     if (ctx && nodesRef.current.bassBus) {
       const now = ctx.currentTime;
@@ -488,7 +499,7 @@ export default function Techno() {
   }, [bassLevel]);
 
   const [leadLevel, setLeadLevel] = useState(() => {
-    const stored = localStorage.getItem('bp_techno_lead');
+    const stored = localStorage.getItem("bp_techno_lead");
     if (stored == null) return DEFAULT_LEAD_LEVEL;
     const parsed = Number(stored);
     if (!Number.isFinite(parsed)) return DEFAULT_LEAD_LEVEL;
@@ -497,7 +508,9 @@ export default function Techno() {
   const leadLevelRef = useRef(leadLevel);
   useEffect(() => {
     leadLevelRef.current = leadLevel;
-    try { localStorage.setItem('bp_techno_lead', String(leadLevel)); } catch {}
+    try {
+      localStorage.setItem("bp_techno_lead", String(leadLevel));
+    } catch {}
     const ctx = nodesRef.current?.ctx;
     if (ctx && nodesRef.current.leadBus) {
       const now = ctx.currentTime;
@@ -507,7 +520,7 @@ export default function Techno() {
   }, [leadLevel]);
 
   const [fxLevel, setFxLevel] = useState(() => {
-    const stored = localStorage.getItem('bp_techno_fx');
+    const stored = localStorage.getItem("bp_techno_fx");
     if (stored == null) return DEFAULT_FX_LEVEL;
     const parsed = Number(stored);
     if (!Number.isFinite(parsed)) return DEFAULT_FX_LEVEL;
@@ -516,7 +529,9 @@ export default function Techno() {
   const fxLevelRef = useRef(fxLevel);
   useEffect(() => {
     fxLevelRef.current = fxLevel;
-    try { localStorage.setItem('bp_techno_fx', String(fxLevel)); } catch {}
+    try {
+      localStorage.setItem("bp_techno_fx", String(fxLevel));
+    } catch {}
     const ctx = nodesRef.current?.ctx;
     if (ctx && nodesRef.current.fxBus) {
       const now = ctx.currentTime;
@@ -527,7 +542,9 @@ export default function Techno() {
 
   const [playing, setPlaying] = useState(false);
   const playingRef = useRef(false);
-  useEffect(() => { playingRef.current = playing; }, [playing]);
+  useEffect(() => {
+    playingRef.current = playing;
+  }, [playing]);
   const [ready, setReady] = useState(false);
   const readyRef = useRef(false);
   const [isPreparing, setIsPreparing] = useState(false);
@@ -587,12 +604,12 @@ export default function Techno() {
     drive.curve = makeDriveCurve(DRIVE_BASE + DEFAULT_ENERGY * DRIVE_RANGE);
 
     const colorLow = ctx.createBiquadFilter();
-    colorLow.type = 'lowshelf';
+    colorLow.type = "lowshelf";
     colorLow.frequency.value = 160;
     colorLow.gain.value = -2;
 
     const colorHigh = ctx.createBiquadFilter();
-    colorHigh.type = 'peaking';
+    colorHigh.type = "peaking";
     colorHigh.Q.value = 0.9;
     colorHigh.frequency.value = 3800;
     colorHigh.gain.value = 2;
@@ -617,7 +634,7 @@ export default function Techno() {
     const delayFeedback = ctx.createGain();
     delayFeedback.gain.value = 0.34;
     const delayFilter = ctx.createBiquadFilter();
-    delayFilter.type = 'lowpass';
+    delayFilter.type = "lowpass";
     delayFilter.frequency.value = 4800;
     delay.connect(delayFeedback);
     delayFeedback.connect(delayFilter);
@@ -736,64 +753,72 @@ export default function Techno() {
     const instrumentPromises = [];
 
     instrumentPromises.push(
-      Soundfont.instrument(ctx, 'synth_bass_2', { soundfont: 'MusyngKite' })
-        .then(inst => {
+      Soundfont.instrument(ctx, "synth_bass_2", { soundfont: "MusyngKite" })
+        .then((inst) => {
           if (!isMounted) return;
           nodes.bassInstrument = inst;
           if (inst.disconnect) {
-            try { inst.disconnect(); } catch {}
+            try {
+              inst.disconnect();
+            } catch {}
           }
           if (inst.connect) inst.connect(nodes.bassNorm);
-          const gain = getNormalizationGain(inst, 'sf:synth_bass_2');
+          const gain = getNormalizationGain(inst, "sf:synth_bass_2");
           nodes.bassNorm.gain.value = Number.isFinite(gain) ? gain : 1;
         })
-        .catch(() => {})
+        .catch(() => {}),
     );
 
     instrumentPromises.push(
-      Soundfont.instrument(ctx, 'synth_strings_1', { soundfont: 'MusyngKite' })
-        .then(inst => {
+      Soundfont.instrument(ctx, "synth_strings_1", { soundfont: "MusyngKite" })
+        .then((inst) => {
           if (!isMounted) return;
           nodes.padInstrument = inst;
           if (inst.disconnect) {
-            try { inst.disconnect(); } catch {}
+            try {
+              inst.disconnect();
+            } catch {}
           }
           if (inst.connect) inst.connect(nodes.padNorm);
-          const gain = getNormalizationGain(inst, 'sf:synth_strings_1');
+          const gain = getNormalizationGain(inst, "sf:synth_strings_1");
           nodes.padNorm.gain.value = Number.isFinite(gain) ? gain : 1;
           catchUpPadsToDownbeat();
         })
-        .catch(() => {})
+        .catch(() => {}),
     );
 
     instrumentPromises.push(
-      Soundfont.instrument(ctx, 'lead_2_sawtooth', { soundfont: 'MusyngKite' })
-        .then(inst => {
+      Soundfont.instrument(ctx, "lead_2_sawtooth", { soundfont: "MusyngKite" })
+        .then((inst) => {
           if (!isMounted) return;
           nodes.leadInstrument = inst;
           if (inst.disconnect) {
-            try { inst.disconnect(); } catch {}
+            try {
+              inst.disconnect();
+            } catch {}
           }
           if (inst.connect) inst.connect(nodes.leadNorm);
-          const gain = getNormalizationGain(inst, 'sf:lead_2_sawtooth');
+          const gain = getNormalizationGain(inst, "sf:lead_2_sawtooth");
           nodes.leadNorm.gain.value = Number.isFinite(gain) ? gain : 1;
         })
-        .catch(() => {})
+        .catch(() => {}),
     );
 
     instrumentPromises.push(
-      Soundfont.instrument(ctx, 'synth_brass_1', { soundfont: 'MusyngKite' })
-        .then(inst => {
+      Soundfont.instrument(ctx, "synth_brass_1", { soundfont: "MusyngKite" })
+        .then((inst) => {
           if (!isMounted) return;
           nodes.stabInstrument = inst;
           if (inst.disconnect) {
-            try { inst.disconnect(); } catch {}
+            try {
+              inst.disconnect();
+            } catch {}
           }
           if (inst.connect) inst.connect(nodes.stabNorm);
-          const gain = getNormalizationGain(inst, 'sf:synth_brass_1');
+          const gain = getNormalizationGain(inst, "sf:synth_brass_1");
           nodes.stabNorm.gain.value = Number.isFinite(gain) ? gain : 1;
         })
-        .catch(() => {})
+        .catch(() => {}),
     );
 
     instrumentsPromiseRef.current = Promise.all(instrumentPromises).then(() => {
@@ -810,7 +835,7 @@ export default function Techno() {
     function triggerKick(time, amt = 1) {
       if (!playingRef.current) return;
       const osc = ctx.createOscillator();
-      osc.type = 'sine';
+      osc.type = "sine";
       const gain = ctx.createGain();
       osc.frequency.setValueAtTime(68, time);
       osc.frequency.exponentialRampToValueAtTime(42, time + 0.18);
@@ -828,7 +853,7 @@ export default function Techno() {
       const src = ctx.createBufferSource();
       src.buffer = noiseBuffer;
       const filter = ctx.createBiquadFilter();
-      filter.type = 'bandpass';
+      filter.type = "bandpass";
       filter.frequency.setValueAtTime(1800, time);
       filter.Q.value = 0.9;
       const gain = ctx.createGain();
@@ -852,7 +877,7 @@ export default function Techno() {
       const src = ctx.createBufferSource();
       src.buffer = noiseBuffer;
       const hp = ctx.createBiquadFilter();
-      hp.type = 'highpass';
+      hp.type = "highpass";
       hp.frequency.value = open ? 8000 : 9000;
       hp.Q.value = open ? 0.7 : 1.2;
       const gain = ctx.createGain();
@@ -878,7 +903,7 @@ export default function Techno() {
       const src = ctx.createBufferSource();
       src.buffer = noiseBuffer;
       const bp = ctx.createBiquadFilter();
-      bp.type = 'bandpass';
+      bp.type = "bandpass";
       bp.frequency.value = 1200;
       bp.Q.value = 3.2;
       const gain = ctx.createGain();
@@ -897,7 +922,7 @@ export default function Techno() {
       const src = ctx.createBufferSource();
       src.buffer = noiseBuffer;
       const hp = ctx.createBiquadFilter();
-      hp.type = 'highpass';
+      hp.type = "highpass";
       hp.frequency.value = 600;
       const gain = ctx.createGain();
       gain.gain.setValueAtTime(0.0001, time);
@@ -916,7 +941,7 @@ export default function Techno() {
       const src = ctx.createBufferSource();
       src.buffer = noiseBuffer;
       const hp = ctx.createBiquadFilter();
-      hp.type = 'highpass';
+      hp.type = "highpass";
       hp.frequency.setValueAtTime(600, time);
       hp.frequency.linearRampToValueAtTime(9000, time + lengthSec);
       const gain = ctx.createGain();
@@ -936,7 +961,7 @@ export default function Techno() {
       const src = ctx.createBufferSource();
       src.buffer = noiseBuffer;
       const lp = ctx.createBiquadFilter();
-      lp.type = 'lowpass';
+      lp.type = "lowpass";
       lp.frequency.setValueAtTime(10000, time);
       lp.frequency.linearRampToValueAtTime(600, time + lengthSec);
       const gain = ctx.createGain();
@@ -981,7 +1006,11 @@ export default function Techno() {
       if (!nodes.stabInstrument || !playingRef.current) return;
       const secondsPerBeat = 60 / bpmRef.current;
       const duration = secondsPerBeat * 0.9;
-      const voicing = [chord.pad[1] || chord.pad[0], chord.pad[3] || chord.pad[2], chord.pad[4] || transpose(chord.pad[2], 7)];
+      const voicing = [
+        chord.pad[1] || chord.pad[0],
+        chord.pad[3] || chord.pad[2],
+        chord.pad[4] || transpose(chord.pad[2], 7),
+      ];
       voicing.forEach((note, idx) => {
         try {
           nodes.stabInstrument.play(note, time, {
@@ -1021,7 +1050,7 @@ export default function Techno() {
       } catch {}
     }
 
-    function handleSixteenth(time, sixteenth, barCount) {
+    function handleSixteenth(time, sixteenth) {
       const { section, offset } = arrangementStateRef.current;
       const energy = energyRef.current;
       const base = section.intensity;
@@ -1045,12 +1074,13 @@ export default function Techno() {
 
       if (sixteenth % 2 === 0) {
         const downbeatBoost = beatIndex === 0 ? 1.08 : 1;
-        const scale = section.hatPattern === 'light' ? 0.78 : section.hatPattern === 'tight' ? 0.95 : 1.1;
+        const scale =
+          section.hatPattern === "light" ? 0.78 : section.hatPattern === "tight" ? 0.95 : 1.1;
         triggerHat(time, hatEnergy * scale * downbeatBoost, false);
       }
 
-      if (section.hatPattern !== 'light' && sixteenth % 2 === 1 && shuffleEnergy > 0.02) {
-        const chance = section.hatPattern === 'tight' ? 0.65 : 0.45;
+      if (section.hatPattern !== "light" && sixteenth % 2 === 1 && shuffleEnergy > 0.02) {
+        const chance = section.hatPattern === "tight" ? 0.65 : 0.45;
         if (Math.random() < chance) {
           triggerHat(time, shuffleEnergy * 0.72, false);
         }
@@ -1060,11 +1090,11 @@ export default function Techno() {
         triggerHat(time, openEnergy, true);
       }
 
-      if (section.hatPattern !== 'light' && sixteenth === 15 && Math.random() < 0.4) {
+      if (section.hatPattern !== "light" && sixteenth === 15 && Math.random() < 0.4) {
         triggerPercTick(time, base.hatsShuffle * 0.5);
       }
 
-      if (section.fxMode === 'lift' && barsRemaining === 0 && sixteenth === 0) {
+      if (section.fxMode === "lift" && barsRemaining === 0 && sixteenth === 0) {
         const secondsPerBeat = 60 / bpmRef.current;
         triggerRiser(time, secondsPerBeat * 4, base.fx * fxLevelRef.current);
       }
@@ -1082,20 +1112,24 @@ export default function Techno() {
         triggerLead(time, chordRef.current, leadEvent, leadAmt);
       }
 
-      if (section.fxMode === 'impact' && sixteenth === 0 && offset % 4 === 0 && base.fx > 0.05) {
+      if (section.fxMode === "impact" && sixteenth === 0 && offset % 4 === 0 && base.fx > 0.05) {
         triggerPercTick(time + 0.18, base.fx * 0.6);
       }
 
-      if (section.fxMode === 'dive' && sixteenth === 0 && base.fx > 0.1 && offset % 2 === 0) {
+      if (section.fxMode === "dive" && sixteenth === 0 && base.fx > 0.1 && offset % 2 === 0) {
         triggerPercTick(time + 0.12, base.fx * 0.4);
       }
 
-      if (section.fxMode === 'impact' && sixteenth === 15 && (offset + 1) % 8 === 0) {
+      if (section.fxMode === "impact" && sixteenth === 15 && (offset + 1) % 8 === 0) {
         triggerClap(time + 0.1, base.fx * 0.9);
       }
 
-      if (section.leadPattern === 'anthem' && sixteenth === 12 && Math.random() < 0.6) {
-        maybeTriggerChordStab(time + 0.02, chordRef.current, base.lead * 0.35 * leadLevelRef.current);
+      if (section.leadPattern === "anthem" && sixteenth === 12 && Math.random() < 0.6) {
+        maybeTriggerChordStab(
+          time + 0.02,
+          chordRef.current,
+          base.lead * 0.35 * leadLevelRef.current,
+        );
       }
     }
 
@@ -1112,17 +1146,29 @@ export default function Techno() {
 
       if (changed && barCount > 0) {
         const secondsPerBeat = 60 / bpmRef.current;
-        if (lookup.section.fxMode === 'impact') {
+        if (lookup.section.fxMode === "impact") {
           triggerImpact(time, lookup.section.intensity.fx * fxLevelRef.current * 1.1);
-        } else if (lookup.section.fxMode === 'wash') {
-          triggerRiser(time, secondsPerBeat * 6, lookup.section.intensity.fx * fxLevelRef.current * 0.7);
-        } else if (lookup.section.fxMode === 'dive') {
-          triggerDownshift(time, secondsPerBeat * 5, lookup.section.intensity.fx * fxLevelRef.current);
+        } else if (lookup.section.fxMode === "wash") {
+          triggerRiser(
+            time,
+            secondsPerBeat * 6,
+            lookup.section.intensity.fx * fxLevelRef.current * 0.7,
+          );
+        } else if (lookup.section.fxMode === "dive") {
+          triggerDownshift(
+            time,
+            secondsPerBeat * 5,
+            lookup.section.intensity.fx * fxLevelRef.current,
+          );
         }
       }
 
       if (lookup.offset % 8 === 4 && lookup.section.intensity.lead > 0.2) {
-        maybeTriggerChordStab(time + 0.02, chord, lookup.section.intensity.lead * 0.42 * leadLevelRef.current);
+        maybeTriggerChordStab(
+          time + 0.02,
+          chord,
+          lookup.section.intensity.lead * 0.42 * leadLevelRef.current,
+        );
       }
 
       if (barCount >= TOTAL_BARS && !fadeScheduledRef.current) {
@@ -1150,14 +1196,15 @@ export default function Techno() {
     return () => {
       isMounted = false;
       scheduler.stop();
-      try { ctx.close(); } catch {}
+      try {
+        ctx.close();
+      } catch {}
       nodesRef.current = {};
       schedulerRef.current = null;
       instrumentsPromiseRef.current = Promise.resolve();
       readyRef.current = false;
       setReady(false);
     };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const play = async () => {
@@ -1211,7 +1258,9 @@ export default function Techno() {
 
       <div className="controls">
         <div className="slider-row">
-          <label htmlFor="bpm">Tempo<span className="value">{bpmDisplay}</span></label>
+          <label htmlFor="bpm">
+            Tempo<span className="value">{bpmDisplay}</span>
+          </label>
           <input
             id="bpm"
             type="range"
@@ -1224,7 +1273,9 @@ export default function Techno() {
         </div>
 
         <div className="slider-row">
-          <label htmlFor="energy">Energy / Drive<span className="value">{(energy * 100).toFixed(0)}%</span></label>
+          <label htmlFor="energy">
+            Energy / Drive<span className="value">{(energy * 100).toFixed(0)}%</span>
+          </label>
           <input
             id="energy"
             type="range"
@@ -1237,7 +1288,9 @@ export default function Techno() {
         </div>
 
         <div className="slider-row">
-          <label htmlFor="pad">Pad Depth<span className="value">{padLevel.toFixed(2)}</span></label>
+          <label htmlFor="pad">
+            Pad Depth<span className="value">{padLevel.toFixed(2)}</span>
+          </label>
           <input
             id="pad"
             type="range"
@@ -1250,7 +1303,9 @@ export default function Techno() {
         </div>
 
         <div className="slider-row">
-          <label htmlFor="bass">Bass Weight<span className="value">{bassLevel.toFixed(2)}</span></label>
+          <label htmlFor="bass">
+            Bass Weight<span className="value">{bassLevel.toFixed(2)}</span>
+          </label>
           <input
             id="bass"
             type="range"
@@ -1263,7 +1318,9 @@ export default function Techno() {
         </div>
 
         <div className="slider-row">
-          <label htmlFor="lead">Lead Sparkle<span className="value">{leadLevel.toFixed(2)}</span></label>
+          <label htmlFor="lead">
+            Lead Sparkle<span className="value">{leadLevel.toFixed(2)}</span>
+          </label>
           <input
             id="lead"
             type="range"
@@ -1276,7 +1333,9 @@ export default function Techno() {
         </div>
 
         <div className="slider-row">
-          <label htmlFor="fx">Atmosphere / FX<span className="value">{fxLevel.toFixed(2)}</span></label>
+          <label htmlFor="fx">
+            Atmosphere / FX<span className="value">{fxLevel.toFixed(2)}</span>
+          </label>
           <input
             id="fx"
             type="range"
@@ -1292,11 +1351,15 @@ export default function Techno() {
       <button
         type="button"
         className="play-btn"
-        data-state={playing ? 'playing' : 'stopped'}
+        data-state={playing ? "playing" : "stopped"}
         onClick={playing ? stop : play}
         disabled={!ready || isPreparing}
       >
-        {playing ? 'Stop The System' : (!ready || isPreparing ? 'Loading Instruments...' : 'Launch The Techno Trip')}
+        {playing
+          ? "Stop The System"
+          : !ready || isPreparing
+            ? "Loading Instruments..."
+            : "Launch The Techno Trip"}
       </button>
     </div>
   );

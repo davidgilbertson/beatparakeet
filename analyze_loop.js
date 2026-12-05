@@ -1,16 +1,20 @@
 // Analyze a WAV file for loopability and suggest loop points after ~1s.
 // No external deps; supports PCM 16-bit and float32 WAV.
 
-const fs = require('fs');
-const path = require('path');
+import fs from "node:fs";
+import path from "node:path";
 
-function readUInt32LE(buf, off) { return buf.readUInt32LE(off); }
-function readUInt16LE(buf, off) { return buf.readUInt16LE(off); }
+function readUInt32LE(buf, off) {
+  return buf.readUInt32LE(off);
+}
+function readUInt16LE(buf, off) {
+  return buf.readUInt16LE(off);
+}
 
 function parseWav(filePath) {
   const buf = fs.readFileSync(filePath);
-  if (buf.toString('ascii', 0, 4) !== 'RIFF' || buf.toString('ascii', 8, 12) !== 'WAVE') {
-    throw new Error('Not a RIFF/WAVE file');
+  if (buf.toString("ascii", 0, 4) !== "RIFF" || buf.toString("ascii", 8, 12) !== "WAVE") {
+    throw new Error("Not a RIFF/WAVE file");
   }
 
   let fmt = null;
@@ -20,10 +24,10 @@ function parseWav(filePath) {
   // Walk chunks
   let off = 12;
   while (off + 8 <= buf.length) {
-    const id = buf.toString('ascii', off, off + 4);
+    const id = buf.toString("ascii", off, off + 4);
     const size = readUInt32LE(buf, off + 4);
     const chunkStart = off + 8;
-    if (id === 'fmt ') {
+    if (id === "fmt ") {
       const audioFormat = readUInt16LE(buf, chunkStart);
       const numChannels = readUInt16LE(buf, chunkStart + 2);
       const sampleRate = readUInt32LE(buf, chunkStart + 4);
@@ -31,19 +35,19 @@ function parseWav(filePath) {
       const blockAlign = readUInt16LE(buf, chunkStart + 12);
       const bitsPerSample = readUInt16LE(buf, chunkStart + 14);
       fmt = { audioFormat, numChannels, sampleRate, byteRate, blockAlign, bitsPerSample };
-    } else if (id === 'data') {
+    } else if (id === "data") {
       dataOffset = chunkStart;
       dataSize = size;
     }
     off = chunkStart + size + (size % 2); // align to even
   }
 
-  if (!fmt) throw new Error('Missing fmt chunk');
-  if (dataOffset < 0) throw new Error('Missing data chunk');
+  if (!fmt) throw new Error("Missing fmt chunk");
+  if (dataOffset < 0) throw new Error("Missing data chunk");
 
   // Only handle PCM 1 (integer) and 3 (IEEE float)
   if (fmt.audioFormat !== 1 && fmt.audioFormat !== 3) {
-    throw new Error('Unsupported WAV format (need PCM 16-bit or float32)');
+    throw new Error("Unsupported WAV format (need PCM 16-bit or float32)");
   }
 
   const bytesPerSample = fmt.bitsPerSample / 8;
@@ -57,23 +61,28 @@ function parseWav(filePath) {
       if (fmt.audioFormat === 1) {
         // PCM integer
         if (fmt.bitsPerSample === 16) {
-          v = buf.readInt16LE(p) / 32768; p += 2;
+          v = buf.readInt16LE(p) / 32768;
+          p += 2;
         } else if (fmt.bitsPerSample === 24) {
           const b0 = buf[p];
           const b1 = buf[p + 1];
           const b2 = buf[p + 2];
           let val = b0 | (b1 << 8) | (b2 << 16);
           if (val & 0x800000) val |= ~0xffffff; // sign extend
-          v = val / 8388608; p += 3; // 2^23
+          v = val / 8388608;
+          p += 3; // 2^23
         } else if (fmt.bitsPerSample === 32) {
-          v = buf.readInt32LE(p) / 2147483648; p += 4;
+          v = buf.readInt32LE(p) / 2147483648;
+          p += 4;
         } else {
-          throw new Error('Unsupported PCM bits per sample: ' + fmt.bitsPerSample);
+          throw new Error("Unsupported PCM bits per sample: " + fmt.bitsPerSample);
         }
       } else if (fmt.audioFormat === 3) {
         // IEEE float
-        if (fmt.bitsPerSample !== 32) throw new Error('Unsupported float bit depth: ' + fmt.bitsPerSample);
-        v = buf.readFloatLE(p); p += 4;
+        if (fmt.bitsPerSample !== 32)
+          throw new Error("Unsupported float bit depth: " + fmt.bitsPerSample);
+        v = buf.readFloatLE(p);
+        p += 4;
       }
       channelsData[ch][i] = v;
     }
@@ -122,7 +131,9 @@ function decimate(x, factor) {
 function ncc(template, signal, pos) {
   // normalized cross-correlation between template and signal segment at pos
   const w = template.length;
-  let sumTS = 0, sumTT = 0, sumSS = 0;
+  let sumTS = 0,
+    sumTT = 0,
+    sumSS = 0;
   for (let i = 0; i < w; i++) {
     const t = template[i];
     const s = signal[pos + i];
@@ -131,7 +142,7 @@ function ncc(template, signal, pos) {
     sumSS += s * s;
   }
   const denom = Math.sqrt(sumTT * sumSS);
-  return denom > 0 ? (sumTS / denom) : 0;
+  return denom > 0 ? sumTS / denom : 0;
 }
 
 function findBestMatchAfter(signal, sr, startIdx, opts = {}) {
@@ -148,7 +159,7 @@ function findBestMatchAfter(signal, sr, startIdx, opts = {}) {
   const sd = Math.floor(startIdx / factor);
   const w = Math.max(32, Math.floor(templateSec * dsr));
   const tStart = sd;
-  if (tStart + w + 1 >= ds.length) throw new Error('Audio too short after start');
+  if (tStart + w + 1 >= ds.length) throw new Error("Audio too short after start");
   const template = ds.subarray(tStart, tStart + w);
 
   const searchStart = Math.min(ds.length - w - 1, sd + Math.floor(minLoopSec * dsr));
@@ -163,7 +174,7 @@ function findBestMatchAfter(signal, sr, startIdx, opts = {}) {
       bestPos = pos;
     }
   }
-  if (bestPos < 0) throw new Error('No match found');
+  if (bestPos < 0) throw new Error("No match found");
   return { bestPos: bestPos * factor, bestCorr, factor };
 }
 
@@ -199,7 +210,10 @@ function findNearestZeroCrossing(x, idx, window) {
     const b = x[i];
     if (a <= 0 && b > 0) {
       const d = Math.abs(i - idx);
-      if (d < bestDist) { bestDist = d; best = i; }
+      if (d < bestDist) {
+        bestDist = d;
+        best = i;
+      }
     }
   }
   return best;
@@ -222,21 +236,34 @@ function writeWav16(filePath, channelsData, sampleRate) {
   const buf = Buffer.alloc(44 + dataSize);
   let o = 0;
   // RIFF header
-  buf.write('RIFF', o); o += 4;
-  buf.writeUInt32LE(36 + dataSize, o); o += 4;
-  buf.write('WAVE', o); o += 4;
+  buf.write("RIFF", o);
+  o += 4;
+  buf.writeUInt32LE(36 + dataSize, o);
+  o += 4;
+  buf.write("WAVE", o);
+  o += 4;
   // fmt chunk
-  buf.write('fmt ', o); o += 4;
-  buf.writeUInt32LE(16, o); o += 4; // PCM fmt chunk size
-  buf.writeUInt16LE(1, o); o += 2; // PCM
-  buf.writeUInt16LE(numChannels, o); o += 2;
-  buf.writeUInt32LE(sampleRate, o); o += 4;
-  buf.writeUInt32LE(byteRate, o); o += 4;
-  buf.writeUInt16LE(blockAlign, o); o += 2;
-  buf.writeUInt16LE(bitsPerSample, o); o += 2;
+  buf.write("fmt ", o);
+  o += 4;
+  buf.writeUInt32LE(16, o);
+  o += 4; // PCM fmt chunk size
+  buf.writeUInt16LE(1, o);
+  o += 2; // PCM
+  buf.writeUInt16LE(numChannels, o);
+  o += 2;
+  buf.writeUInt32LE(sampleRate, o);
+  o += 4;
+  buf.writeUInt32LE(byteRate, o);
+  o += 4;
+  buf.writeUInt16LE(blockAlign, o);
+  o += 2;
+  buf.writeUInt16LE(bitsPerSample, o);
+  o += 2;
   // data chunk
-  buf.write('data', o); o += 4;
-  buf.writeUInt32LE(dataSize, o); o += 4;
+  buf.write("data", o);
+  o += 4;
+  buf.writeUInt32LE(dataSize, o);
+  o += 4;
   // samples interleaved
   for (let i = 0; i < frameCount; i++) {
     for (let ch = 0; ch < numChannels; ch++) {
@@ -245,7 +272,8 @@ function writeWav16(filePath, channelsData, sampleRate) {
       if (v > 1) v = 1;
       if (v < -1) v = -1;
       const s = Math.max(-32768, Math.min(32767, Math.round(v * 32767)));
-      buf.writeInt16LE(s, o); o += 2;
+      buf.writeInt16LE(s, o);
+      o += 2;
     }
   }
   fs.writeFileSync(filePath, buf);
@@ -254,16 +282,24 @@ function writeWav16(filePath, channelsData, sampleRate) {
 function main() {
   // Prefer a few common names automatically
   const candidates = [
-    'rain_raw.wav', 'RainRaw.wav', 'RainRaw.WAV', 'rainraw.wav', 'RainRaw', 'rain_raw'
+    "rain_raw.wav",
+    "RainRaw.wav",
+    "RainRaw.WAV",
+    "rainraw.wav",
+    "RainRaw",
+    "rain_raw",
   ];
   let file = process.env.WAV || null;
   if (!file) {
     for (const c of candidates) {
-      if (fs.existsSync(path.join(process.cwd(), c))) { file = c; break; }
+      if (fs.existsSync(path.join(process.cwd(), c))) {
+        file = c;
+        break;
+      }
     }
   }
   if (!file) {
-    console.error('No WAV file found. Place rain_raw.wav (or set WAV=path).');
+    console.error("No WAV file found. Place rain_raw.wav (or set WAV=path).");
     process.exit(1);
   }
 
@@ -287,7 +323,10 @@ function main() {
   // Target a shorter loop if requested
   let targetSec = null;
   for (let i = 0; i < process.argv.length - 1; i++) {
-    if (process.argv[i] === '--target-sec') { const v = parseFloat(process.argv[i + 1]); if (Number.isFinite(v)) targetSec = v; }
+    if (process.argv[i] === "--target-sec") {
+      const v = parseFloat(process.argv[i + 1]);
+      if (Number.isFinite(v)) targetSec = v;
+    }
   }
   if (!targetSec && process.env.TARGET_SEC) {
     const v = parseFloat(process.env.TARGET_SEC);
@@ -297,7 +336,7 @@ function main() {
   if (targetSec) {
     opts.maxSearchSec = Math.max(opts.minLoopSec + 0.5, targetSec + 2.0);
   } else {
-    opts.maxSearchSec = Math.max(5.0, (frames / sampleRate) - startSec - 0.5);
+    opts.maxSearchSec = Math.max(5.0, frames / sampleRate - startSec - 0.5);
   }
   const { bestPos, bestCorr } = findBestMatchAfter(analyzed, sampleRate, startIdx, opts);
 
@@ -313,35 +352,50 @@ function main() {
   const loopLen = endZ - startZ;
   const loopSec = loopLen / sampleRate;
 
-  console.log('File:', file);
-  console.log('Sample rate:', sampleRate, 'Hz');
-  console.log('Duration:', (frames / sampleRate).toFixed(3), 's');
-  console.log('--- Suggested Loop ---');
-  console.log('Start (raw):', fmtTime(startIdx, sampleRate));
-  console.log('End (raw):  ', fmtTime(endIdx, sampleRate));
-  console.log('Start (zero-cross):', fmtTime(startZ, sampleRate));
-  console.log('End (zero-cross):  ', fmtTime(endZ, sampleRate));
-  console.log('Loop length:', loopSec.toFixed(6), 's');
-  console.log('Match corr (coarse):', bestCorr.toFixed(3));
-  console.log('Match corr (refined ~250ms window):', refined.corr.toFixed(3));
+  console.log("File:", file);
+  console.log("Sample rate:", sampleRate, "Hz");
+  console.log("Duration:", (frames / sampleRate).toFixed(3), "s");
+  console.log("--- Suggested Loop ---");
+  console.log("Start (raw):", fmtTime(startIdx, sampleRate));
+  console.log("End (raw):  ", fmtTime(endIdx, sampleRate));
+  console.log("Start (zero-cross):", fmtTime(startZ, sampleRate));
+  console.log("End (zero-cross):  ", fmtTime(endZ, sampleRate));
+  console.log("Loop length:", loopSec.toFixed(6), "s");
+  console.log("Match corr (coarse):", bestCorr.toFixed(3));
+  console.log("Match corr (refined ~250ms window):", refined.corr.toFixed(3));
 
   if (refined.corr < 0.5) {
-    console.log('Note: correlation is modest; consider a short crossfade at the boundary (e.g., 10–50ms).');
+    console.log(
+      "Note: correlation is modest; consider a short crossfade at the boundary (e.g., 10–50ms).",
+    );
   }
 
   // Provide quick tips to audition externally
-  console.log('\nTo audition: cut', fmtTime(startZ, sampleRate), 'to', fmtTime(endZ, sampleRate), 'and loop it.');
+  console.log(
+    "\nTo audition: cut",
+    fmtTime(startZ, sampleRate),
+    "to",
+    fmtTime(endZ, sampleRate),
+    "and loop it.",
+  );
 
-  const shouldWrite = process.argv.includes('--write') || process.env.WRITE === '1';
+  const shouldWrite = process.argv.includes("--write") || process.env.WRITE === "1";
   if (shouldWrite) {
-    const outPath = 'rain_loop.wav';
+    const outPath = "rain_loop.wav";
     const sliceLen = Math.max(0, endZ - startZ);
-    const slicedChans = channelsData.map(ch => ch.subarray(startZ, endZ));
+    const slicedChans = channelsData.map((ch) => ch.subarray(startZ, endZ));
     writeWav16(outPath, slicedChans, sampleRate);
-    console.log(`\nWrote ${outPath} with ${sliceLen} frames (${fmtTime(sliceLen, sampleRate)}), ${channelsData.length}ch 16-bit PCM @ ${sampleRate} Hz.`);
+    console.log(
+      `\nWrote ${outPath} with ${sliceLen} frames (${fmtTime(sliceLen, sampleRate)}), ${channelsData.length}ch 16-bit PCM @ ${sampleRate} Hz.`,
+    );
   }
 }
 
-if (require.main === module) {
-  try { main(); } catch (e) { console.error('Error:', e.message); process.exit(1); }
+if (import.meta.main) {
+  try {
+    main();
+  } catch (e) {
+    console.error("Error:", e.message);
+    process.exit(1);
+  }
 }

@@ -3,7 +3,7 @@ const gainCache = new Map();
 function computePeakNormalizationGain(instrument) {
   let chosenGain = 1;
   const buffers = instrument && instrument.buffers;
-  if (!buffers || typeof buffers !== 'object') {
+  if (!buffers || typeof buffers !== "object") {
     return chosenGain;
   }
   const entries = Object.values(buffers);
